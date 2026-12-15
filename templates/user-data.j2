@@ -1,0 +1,28 @@
+
+#cloud-config
+
+hostname: {{ hostname }}
+manage_etc_hosts: true
+
+users:
+  - default
+  - name: {{ username }}
+    shell: /bin/bash
+    groups: {{ groups | tojson }}
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    lock_passwd: true
+    ssh_authorized_keys:
+      - {{ ssh_public_key | tojson }}
+
+package_update: true
+package_upgrade: false
+
+packages:
+{% for pkg in packages %}
+  - {{ pkg }}
+{% endfor %}
+
+runcmd:
+{% for command in commands %}
+  - [ bash, -c, {{ command | tojson }} ]
+{% endfor %}
