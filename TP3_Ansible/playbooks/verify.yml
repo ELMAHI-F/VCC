@@ -1,0 +1,81 @@
+---
+- name: Vérification HTTP sur web01
+  hosts: webservers
+  gather_facts: false
+  tasks:
+    - name: Tester l'accès HTTP avec l'en-tête Host
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ web_port }}"
+        headers:
+          Host: "{{ server_name }}"
+        status_code: 200
+        return_content: true
+      register: http_check
+
+    - name: Valider le contenu de la page FSACCloud
+      ansible.builtin.assert:
+        that:
+          - "'Bienvenue sur FSACCloud' in http_check.content"
+        fail_msg: "La page Nginx ne contient pas le titre attendu."
+
+- name: Vérification PostgreSQL sur db01
+  hosts: dbservers
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Lister les bases PostgreSQL
+      become_user: postgres
+      ansible.builtin.command: psql -tAc "SELECT datname FROM pg_database WHERE datname='{{ postgresql_db_name }}';"
+      changed_when: false
+      register: pg_db_check
+
+    - name: Vérifier l'existence de la base fsaccloud
+      ansible.builtin.assert:
+        that:
+          - pg_db_check.stdout == postgresql_db_name
+
+    - name: Vérifier les privilèges du compte applicatif fsacapp
+      become_user: postgres
+      ansible.builtin.command: psql -tAc "SELECT rolsuper, rolcreatedb, rolcreaterole FROM pg_roles WHERE rolname='{{ postgresql_app_user }}';"
+      changed_when: false
+      register: pg_user_check
+
+    - name: Confirmer que fsacapp n'est ni superuser ni createdb
+      ansible.builtin.assert:
+        that:
+          - pg_user_check.stdout == "f|f|f"
+
+- name: Vérification MinIO S3 et restrictions d'accès sur s301
+  hosts: objectstorage
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Vérifier l'endpoint de santé MinIO
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ minio_api_port }}/minio/health/live"
+        status_code: 200
+
+    - name: Tester dépôt, lecture et suppression sur le bucket autorisé (raw) avec fsacapp
+      ansible.builtin.shell: |
+        set -euo pipefail
+        echo "fsaccloud-s3-test" > /tmp/test_fsaccloud.txt
+        mc cp /tmp/test_fsaccloud.txt "app/{{ minio_app_bucket }}/test_fsaccloud.txt"
+        mc cat "app/{{ minio_app_bucket }}/test_fsaccloud.txt"
+        mc rm "app/{{ minio_app_bucket }}/test_fsaccloud.txt"
+        rm -f /tmp/test_fsaccloud.txt
+      args:
+        executable: /bin/bash
+      environment:
+        MC_HOST_app: "http://{{ minio_app_user }}:{{ vault_minio_app_password }}@127.0.0.1:{{ minio_api_port }}"
+      changed_when: false
+      no_log: true
+
+    - name: Vérifier que fsacapp est refusé sur les autres buckets (processed)
+      ansible.builtin.command:
+        argv: [mc, ls, "app/processed"]
+      environment:
+        MC_HOST_app: "http://{{ minio_app_user }}:{{ vault_minio_app_password }}@127.0.0.1:{{ minio_api_port }}"
+      register: denied_check
+      failed_when: denied_check.rc == 0
+      changed_when: false
+      no_log: true

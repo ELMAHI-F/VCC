@@ -1,0 +1,163 @@
+---
+- name: Créer le groupe système minio
+  ansible.builtin.group:
+    name: minio
+    system: true
+
+- name: Créer l'utilisateur système minio
+  ansible.builtin.user:
+    name: minio
+    group: minio
+    system: true
+    shell: /usr/sbin/nologin
+    create_home: false
+
+- name: Créer le répertoire de données MinIO
+  ansible.builtin.file:
+    path: "{{ minio_data_dir }}"
+    state: directory
+    owner: minio
+    group: minio
+    mode: '0750'
+
+- name: Déployer les binaires minio et mc
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "/usr/local/bin/{{ item }}"
+    owner: root
+    group: root
+    mode: '0755'
+  loop:
+    - minio
+    - mc
+  notify: Redémarrer MinIO
+
+- name: Déployer le fichier d'environnement MinIO
+  ansible.builtin.template:
+    src: minio.env.j2
+    dest: /etc/minio.env
+    owner: root
+    group: root
+    mode: '0600'
+    no_log: true
+    diff: false
+  notify: Redémarrer MinIO
+
+- name: Déployer l'unité systemd MinIO
+  ansible.builtin.template:
+    src: minio.service.j2
+    dest: /etc/systemd/system/minio.service
+    mode: '0644'
+  notify: Redémarrer MinIO
+
+- name: Démarrer et activer le service MinIO
+  ansible.builtin.systemd_service:
+    name: minio
+    daemon_reload: true
+    enabled: true
+    state: started
+
+- name: Appliquer les handlers en attente avant les tests de santé
+  ansible.builtin.meta: flush_handlers
+
+- name: Vérifier que l'API MinIO est prête
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ minio_api_port }}/minio/health/live"
+    status_code: 200
+  register: health
+  until: (health.status | default(0)) == 200
+  retries: 15
+  delay: 2
+
+- name: Vérifier les buckets existants
+  ansible.builtin.command:
+    argv: [mc, stat, "local/{{ item }}"]
+  environment:
+    MC_HOST_local: "http://{{ minio_root_user }}:{{ vault_minio_root_password }}@127.0.0.1:{{ minio_api_port }}"
+  loop: "{{ minio_buckets }}"
+  register: bucket_checks
+  changed_when: false
+  failed_when: false
+  no_log: true
+
+- name: Créer les buckets privés absents
+  ansible.builtin.command:
+    argv: [mc, mb, --ignore-existing, "local/{{ item.item }}"]
+  environment:
+    MC_HOST_local: "http://{{ minio_root_user }}:{{ vault_minio_root_password }}@127.0.0.1:{{ minio_api_port }}"
+  loop: "{{ bucket_checks.results }}"
+  when: item.rc != 0
+  no_log: true
+
+- name: Déployer la politique S3 restreinte au bucket applicatif
+  ansible.builtin.template:
+    src: raw-policy.json.j2
+    dest: /etc/minio-raw-policy.json
+    owner: root
+    group: root
+    mode: '0600'
+
+- name: Vérifier si la politique raw-only existe dans MinIO
+  ansible.builtin.command:
+    argv: [mc, admin, policy, info, local, raw-only]
+  environment:
+    MC_HOST_local: "http://{{ minio_root_user }}:{{ vault_minio_root_password }}@127.0.0.1:{{ minio_api_port }}"
+  register: policy_check
+  changed_when: false
+  failed_when: false
+  no_log: true
+
+- name: Créer la politique raw-only dans MinIO
+  ansible.builtin.command:
+    argv: [mc, admin, policy, create, local, raw-only, /etc/minio-raw-policy.json]
+  environment:
+    MC_HOST_local: "http://{{ minio_root_user }}:{{ vault_minio_root_password }}@127.0.0.1:{{ minio_api_port }}"
+  when: policy_check.rc != 0
+  no_log: true
+
+- name: Vérifier si l'utilisateur applicatif MinIO existe
+  ansible.builtin.command:
+    argv: [mc, admin, user, info, local, "{{ minio_app_user }}"]
+  environment:
+    MC_HOST_local: "http://{{ minio_root_user }}:{{ vault_minio_root_password }}@127.0.0.1:{{ minio_api_port }}"
+  register: minio_user_check
+  changed_when: false
+  failed_when: false
+  no_log: true
+
+- name: Créer l'utilisateur applicatif MinIO
+  ansible.builtin.command:
+    argv: [mc, admin, user, add, local, "{{ minio_app_user }}", "{{ vault_minio_app_password }}"]
+  environment:
+    MC_HOST_local: "http://{{ minio_root_user }}:{{ vault_minio_root_password }}@127.0.0.1:{{ minio_api_port }}"
+  when: minio_user_check.rc != 0
+  no_log: true
+
+- name: Attacher la politique raw-only à l'utilisateur applicatif
+  ansible.builtin.command:
+    argv: [mc, admin, policy, attach, local, raw-only, --user, "{{ minio_app_user }}"]
+  environment:
+    MC_HOST_local: "http://{{ minio_root_user }}:{{ vault_minio_root_password }}@127.0.0.1:{{ minio_api_port }}"
+  when: minio_user_check.rc != 0
+  no_log: true
+
+- name: S'assurer que ufw est installé
+  ansible.builtin.apt:
+    name: ufw
+    state: present
+
+- name: Autoriser SSH avant d'activer le pare-feu
+  ansible.builtin.command: ufw allow 22/tcp
+  register: ufw_ssh
+  changed_when: "'Rule added' in ufw_ssh.stdout"
+
+- name: Restreindre les ports MinIO aux machines autorisées
+  ansible.builtin.command: "ufw allow from {{ item.0 }} to any port {{ item.1 }} proto tcp"
+  loop: "{{ minio_allowed_cidrs | product([minio_api_port, minio_console_port]) | list }}"
+  register: ufw_minio
+  changed_when: "'Rule added' in ufw_minio.stdout"
+
+- name: Activer le pare-feu ufw
+  ansible.builtin.command: ufw --force enable
+  register: ufw_enable
+  changed_when: "'Firewall is active' not in ufw_enable.stdout"

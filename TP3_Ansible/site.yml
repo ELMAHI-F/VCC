@@ -1,0 +1,24 @@
+---
+- name: Configuration commune de tous les serveurs FSACCloud
+  hosts: all
+  become: true
+  roles:
+    - common
+
+- name: Déploiement du serveur Web Nginx
+  hosts: webservers
+  become: true
+  roles:
+    - nginx
+
+- name: Déploiement de la base de données PostgreSQL
+  hosts: dbservers
+  become: true
+  roles:
+    - postgresql
+
+- name: Déploiement du stockage objet MinIO S3
+  hosts: objectstorage
+  become: true
+  roles:
+    - minio

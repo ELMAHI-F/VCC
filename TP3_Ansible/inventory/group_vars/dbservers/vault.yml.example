@@ -1,0 +1,4 @@
+# Copier vers vault.yml puis chiffrer avec :
+# ansible-vault encrypt inventory/group_vars/dbservers/vault.yml
+---
+vault_db_password: "CHANGE_ME_STRONG_DB_PASSWORD_32_CHARS"

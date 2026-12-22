@@ -1,0 +1,31 @@
+---
+- name: Installer les outils de base
+  ansible.builtin.package:
+    name: "{{ common_packages }}"
+    state: present
+
+- name: Créer le répertoire du projet
+  ansible.builtin.file:
+    path: "{{ project_directory }}"
+    state: directory
+    mode: '0755'
+
+- name: Créer le groupe applicatif
+  ansible.builtin.group:
+    name: "{{ common_group }}"
+    state: present
+
+- name: Créer l'utilisateur applicatif sans écraser ses groupes existants
+  ansible.builtin.user:
+    name: "{{ common_user }}"
+    state: present
+    groups: "{{ common_group }}"
+    append: true
+    create_home: true
+    shell: /bin/bash
+
+- name: Créer le fichier info.txt du projet
+  ansible.builtin.copy:
+    content: "Projet : {{ project_name }}\n"
+    dest: "{{ project_directory }}/info.txt"
+    mode: '0644'

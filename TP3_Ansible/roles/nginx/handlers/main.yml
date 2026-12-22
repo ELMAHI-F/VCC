@@ -1,0 +1,11 @@
+---
+- name: Valider Nginx
+  ansible.builtin.command: nginx -t
+  changed_when: false
+  listen: Recharger Nginx
+
+- name: Recharger le service Nginx
+  ansible.builtin.service:
+    name: nginx
+    state: reloaded
+  listen: Recharger Nginx
