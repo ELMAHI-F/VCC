@@ -1,0 +1,25 @@
+
+vms:
+  - name: vm_web
+    hostname: web01
+    username: etudiant
+    profile: web
+    os_family: ubuntu
+    memory: 2048
+    vcpus: 2
+
+  - name: vm_db
+    hostname: db01
+    username: etudiant
+    profile: database
+    os_family: rocky
+    memory: 2048
+    vcpus: 2
+
+  - name: vm_admin
+    hostname: admin01
+    username: etudiant
+    profile: admin
+    os_family: ubuntu
+    memory: 1024
+    vcpus: 1

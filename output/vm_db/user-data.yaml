@@ -1,0 +1,26 @@
+#cloud-config
+
+hostname: db01
+manage_etc_hosts: true
+
+users:
+  - default
+  - name: etudiant
+    shell: /bin/bash
+    groups: ["wheel"]
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    lock_passwd: true
+    ssh_authorized_keys:
+      - "VOTRE_CLE_PUBLIQUE"
+
+package_update: true
+package_upgrade: false
+
+packages:
+  - postgresql-server
+  - postgresql
+
+runcmd:
+  - [ bash, -c, "test -s /var/lib/pgsql/data/PG_VERSION || postgresql-setup --initdb" ]
+  - [ bash, -c, "systemctl enable postgresql" ]
+  - [ bash, -c, "systemctl start postgresql" ]

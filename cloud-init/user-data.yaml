@@ -1,0 +1,14 @@
+
+#cloud-config
+
+hostname: example-vm
+manage_etc_hosts: true
+
+users:
+  - default
+
+package_update: true
+
+packages:
+  - curl
+  - git

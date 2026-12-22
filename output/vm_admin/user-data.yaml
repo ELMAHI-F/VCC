@@ -1,0 +1,26 @@
+#cloud-config
+
+hostname: web01
+manage_etc_hosts: true
+
+users:
+  - default
+  - name: etudiant
+    shell: /bin/bash
+    groups: ["sudo"]
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    lock_passwd: true
+    ssh_authorized_keys:
+      - "ssh-ed25519 VOTRE_CLE_PUBLIQUE"
+
+package_update: true
+package_upgrade: false
+
+packages:
+  - nginx
+  - curl
+  - git
+
+runcmd:
+  - [ bash, -c, "systemctl enable nginx" ]
+  - [ bash, -c, "systemctl start nginx" ]

@@ -1,0 +1,12 @@
+
+groups:
+  - sudo
+
+packages:
+  - nginx
+  - curl
+  - git
+
+commands:
+  - systemctl enable nginx
+  - systemctl start nginx

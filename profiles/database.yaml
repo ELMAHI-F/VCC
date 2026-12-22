@@ -1,0 +1,12 @@
+
+groups:
+  - wheel
+
+packages:
+  - postgresql-server
+  - postgresql
+
+commands:
+  - test -s /var/lib/pgsql/data/PG_VERSION || postgresql-setup --initdb
+  - systemctl enable postgresql
+  - systemctl start postgresql
