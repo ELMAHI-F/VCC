@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 
 .venv/
 __pycache__/
@@ -12,3 +13,10 @@ output/*/*.iso
 
 *.log
 .env
+=======
+*.iso
+*.qcow2
+*.zst
+*.part-*
+preuves/
+>>>>>>> origin/TP1_KVM
