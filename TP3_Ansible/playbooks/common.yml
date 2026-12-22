@@ -1,0 +1,38 @@
+---
+- name: Configuration commune des serveurs
+  hosts: all
+  become: true
+  tasks:
+    - name: Installer les outils de base
+      ansible.builtin.package:
+        name:
+          - git
+          - curl
+          - vim
+        state: present
+
+    - name: Créer le répertoire du projet
+      ansible.builtin.file:
+        path: /opt/fsaccloud
+        state: directory
+        mode: '0755'
+
+    - name: Créer le groupe bd2c
+      ansible.builtin.group:
+        name: bd2c
+        state: present
+
+    - name: Créer l'utilisateur etudiant et l'ajouter au groupe bd2c
+      ansible.builtin.user:
+        name: etudiant
+        state: present
+        groups: bd2c
+        append: true
+        create_home: true
+        shell: /bin/bash
+
+    - name: Créer le fichier info.txt du projet
+      ansible.builtin.copy:
+        content: "Projet : FSACCloud\n"
+        dest: /opt/fsaccloud/info.txt
+        mode: '0644'

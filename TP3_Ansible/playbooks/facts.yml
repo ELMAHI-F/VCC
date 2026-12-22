@@ -1,0 +1,12 @@
+---
+- name: Afficher les variables et facts des serveurs
+  hosts: all
+  tasks:
+    - name: Afficher le nom du projet et la distribution
+      ansible.builtin.debug:
+        msg: "{{ project_name }} : {{ ansible_facts.distribution }} ({{ ansible_facts.default_ipv4.address }})"
+
+    - name: Afficher la variable spécifique à web01
+      ansible.builtin.debug:
+        msg: "Rôle hôte : {{ host_role }} — {{ web_banner }}"
+      when: host_role is defined

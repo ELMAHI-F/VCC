@@ -1,0 +1,36 @@
+# Virtualization images & ISOs (never push to GitHub)
+*.qcow2
+*.img
+*.iso
+*.vmdk
+*.ova
+
+# Binaries (MinIO / mc downloaded or provided locally)
+roles/minio/files/minio
+roles/minio/files/mc
+roles/minio/files/*.sha256
+
+# Secrets & Vault passwords
+.vault_pass
+*.vault_pass
+*vault_pass*
+id_ed25519
+id_rsa
+*.pem
+*.key
+
+# Ansible temporary / retry files
+*.retry
+.ansible/
+
+# Python virtualenvs & cache
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

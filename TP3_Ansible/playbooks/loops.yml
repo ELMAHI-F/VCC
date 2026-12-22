@@ -1,0 +1,39 @@
+---
+- name: Boucles sur paquets, groupes et utilisateurs
+  hosts: all
+  become: true
+  vars:
+    loop_packages:
+      - git
+      - curl
+      - vim
+      - htop
+    loop_groups:
+      - devs
+      - ops
+    users:
+      - { name: dev01, shell: /bin/bash, group: devs }
+      - { name: dev02, shell: /bin/bash, group: devs }
+      - { name: admin01, shell: /bin/bash, group: ops }
+  tasks:
+    - name: Installer les paquets communs
+      ansible.builtin.package:
+        name: "{{ item }}"
+        state: present
+      loop: "{{ loop_packages }}"
+
+    - name: Créer les groupes applicatifs
+      ansible.builtin.group:
+        name: "{{ item }}"
+        state: present
+      loop: "{{ loop_groups }}"
+
+    - name: Créer les utilisateurs
+      ansible.builtin.user:
+        name: "{{ item.name }}"
+        shell: "{{ item.shell }}"
+        groups: "{{ item.group }}"
+        append: true
+        state: present
+        create_home: true
+      loop: "{{ users }}"

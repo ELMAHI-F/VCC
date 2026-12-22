@@ -1,0 +1,5 @@
+# Copier vers vault.yml puis chiffrer avec :
+# ansible-vault encrypt inventory/group_vars/objectstorage/vault.yml
+---
+vault_minio_root_password: "CHANGE_ME_STRONG_MINIO_ROOT_PASSWORD_32_CHARS"
+vault_minio_app_password: "CHANGE_ME_STRONG_MINIO_APP_PASSWORD_32_CHARS"

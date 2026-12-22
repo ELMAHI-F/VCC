@@ -1,0 +1,27 @@
+---
+- name: Configuration multi-plateforme (Ubuntu & Rocky Linux)
+  hosts: all
+  become: true
+  vars:
+    project_directory: /opt/fsaccloud
+  tasks:
+    - name: Afficher la distribution détectée
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }} - {{ ansible_facts['distribution'] }} ({{ ansible_facts['os_family'] }})"
+
+    - name: Mettre à jour le cache APT (Debian/Ubuntu)
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+      when: ansible_facts['os_family'] == 'Debian'
+
+    - name: Mettre à jour le cache DNF (RedHat/Rocky)
+      ansible.builtin.dnf:
+        update_cache: true
+      when: ansible_facts['os_family'] == 'RedHat'
+
+    - name: Créer le répertoire du projet
+      ansible.builtin.file:
+        path: "{{ project_directory }}"
+        state: directory
+        mode: '0755'
